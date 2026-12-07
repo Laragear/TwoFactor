@@ -2,9 +2,9 @@
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/laragear/two-factor.svg)](https://packagist.org/packages/laragear/two-factor)
 [![Latest stable test run](https://github.com/Laragear/TwoFactor/workflows/Tests/badge.svg)](https://github.com/Laragear/TwoFactor/actions)
 [![Codecov Coverage](https://codecov.io/gh/Laragear/TwoFactor/graph/badge.svg?token=BJMBVZNPM8)](https://codecov.io/gh/Laragear/TwoFactor)
-[![Maintainability](https://qlty.sh/badges/eb9ec1dc-4587-46cc-9261-6dea405e0b76/maintainability.svg)](https://qlty.sh/gh/Laragear/projects/TwoFactor)
+[![Maintainability](https://qlty.sh/gh/Laragear/projects/TwoFactor/maintainability.svg)](https://qlty.sh/gh/Laragear/projects/TwoFactor)
 [![Sonarcloud Status](https://sonarcloud.io/api/project_badges/measure?project=Laragear_TwoFactor&metric=alert_status)](https://sonarcloud.io/dashboard?id=Laragear_TwoFactor)
-[![Laravel Octane Compatibility](https://img.shields.io/badge/Laravel%20Octane-Compatible-success?style=flat&logo=laravel)](https://laravel.com/docs/11.x/octane#introduction)
+[![Laravel Octane Compatibility](https://img.shields.io/badge/Laravel%20Octane-Compatible-success?style=flat&logo=laravel)](https://laravel.com/docs/13.x/octane#introduction)
 
 On-premises Two-Factor Authentication for all your users out of the box.
 
