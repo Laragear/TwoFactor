@@ -236,7 +236,8 @@ trait TwoFactorAuthentication
 
         $this->twoFactorAuth->safe_devices = $this->safeDevices()
             ->push([
-                '2fa_remember' => $token = $this->generateTwoFactorRemember(),
+                '2fa_remember' => hash('sha256', $token = $this->generateTwoFactorRemember()),
+                'hashed' => true,
                 'ip' => $request->ip(),
                 'added_at' => $this->freshTimestamp()->getTimestamp(),
             ])
