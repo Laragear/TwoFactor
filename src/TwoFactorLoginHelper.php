@@ -4,6 +4,7 @@ namespace Laragear\TwoFactor;
 
 use Closure;
 use Illuminate\Auth\AuthManager;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -16,6 +17,7 @@ use Laragear\TwoFactor\Exceptions\InvalidCodeException;
 
 use function array_filter;
 use function array_merge;
+use function event;
 use function is_string;
 use function redirect;
 use function response;
@@ -143,6 +145,11 @@ class TwoFactorLoginHelper
             );
         } catch (InvalidCodeException $e) {
             $this->flashData($credentials, $remember);
+
+            // The guard fires no Failed event when a callback throws, so listeners would never see wrong codes.
+            if ($this->request->has($this->input)) {
+                event(new Failed($this->guard ?? $this->auth->getDefaultDriver(), $guard->getLastAttempted(), $credentials));
+            }
 
             $this->throwResponse($this->input, $this->request->has($this->input) ? $e->errors() : []);
         }
