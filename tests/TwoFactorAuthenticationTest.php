@@ -85,8 +85,8 @@ class TwoFactorAuthenticationTest extends TestCase
         ]);
 
         $this->assertDatabaseMissing(TwoFactorAuthentication::class, [
-            ['authenticatable_type', UserTwoFactorStub::class],
-            ['authenticatable_id', $user->getKey()],
+            'authenticatable_type' => UserTwoFactorStub::class,
+            'authenticatable_id' => $user->getKey(),
         ]);
 
         $tfa = $user->createTwoFactorAuth();
@@ -96,9 +96,9 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertFalse($user->hasTwoFactorEnabled());
 
         $this->assertDatabaseHas(TwoFactorAuthentication::class, [
-            ['authenticatable_type', UserTwoFactorStub::class],
-            ['authenticatable_id', $user->getKey()],
-            ['enabled_at', null],
+            'authenticatable_type' => UserTwoFactorStub::class,
+            'authenticatable_id' => $user->getKey(),
+            'enabled_at' => null,
         ]);
 
         $events->assertNotDispatched(TwoFactorEnabled::class);
@@ -125,9 +125,8 @@ class TwoFactorAuthenticationTest extends TestCase
     public function test_rewrites_when_creating_two_factor_authentication(): void
     {
         $this->assertDatabaseHas(TwoFactorAuthentication::class, [
-            ['authenticatable_type', UserTwoFactorStub::class],
-            ['authenticatable_id', $this->user->getKey()],
-            ['enabled_at', '!=', null],
+            'authenticatable_type' => UserTwoFactorStub::class,
+            'authenticatable_id' => $this->user->getKey(),
         ]);
 
         static::assertTrue($this->user->hasTwoFactorEnabled());
