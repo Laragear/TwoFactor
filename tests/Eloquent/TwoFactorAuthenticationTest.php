@@ -377,7 +377,8 @@ class TwoFactorAuthenticationTest extends TestCase
         $other = TwoFactorAuthentication::factory()->make();
         $code = $other->makeCode();
 
-        $first = new class extends TwoFactorAuthentication {
+        $first = new class extends TwoFactorAuthentication
+        {
             public TwoFactorAuthentication $other;
             public ?bool $otherResult = null;
 
