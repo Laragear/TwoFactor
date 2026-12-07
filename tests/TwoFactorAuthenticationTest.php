@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use InvalidArgumentException;
 use Laragear\TwoFactor\Events\TwoFactorDisabled;
@@ -406,14 +407,43 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertEmpty($this->user->safeDevices());
     }
 
+    public function test_safe_device_token_is_stored_hashed(): void
+    {
+        $token = $this->user->addSafeDevice(Request::create('/'));
+
+        $stored = DB::table('two_factor_authentications')
+            ->where('authenticatable_id', $this->user->getKey())
+            ->value('safe_devices');
+
+        static::assertStringNotContainsString($token, $stored);
+        static::assertStringContainsString(hash('sha256', $token), $stored);
+
+        static::assertTrue($this->user->isSafeDevice(Request::create('/', 'GET', [], ['_2fa_remember' => $token])));
+        static::assertFalse($this->user->isSafeDevice(
+            Request::create('/', 'GET', [], ['_2fa_remember' => hash('sha256', $token)])
+        ));
+    }
+
+    public function test_safe_device_saved_without_hash_still_works(): void
+    {
+        $this->user->twoFactorAuth->safe_devices = collect([
+            ['2fa_remember' => 'legacy-token', 'ip' => '127.0.0.1', 'added_at' => now()->getTimestamp()],
+        ]);
+        $this->user->twoFactorAuth->save();
+
+        static::assertTrue($this->user->isSafeDevice(Request::create('/', 'GET', [], ['_2fa_remember' => 'legacy-token'])));
+        static::assertFalse($this->user->isSafeDevice(Request::create('/', 'GET', [], ['_2fa_remember' => 'other-token'])));
+    }
+
     public function test_is_safe_device_and_safe_with_other_ip(): void
     {
         $max_devices = $this->app->make('config')->get('two-factor.safe_devices.max_devices');
+        $tokens = [];
 
         for ($i = 0; $i < $max_devices; $i++) {
             $this->travelTo(Date::create(2020, 01, 01, 18, 30, $i));
 
-            $this->user->addSafeDevice(
+            $tokens[] = $this->user->addSafeDevice(
                 Request::create('/', 'GET', [], [], [], [
                     'REMOTE_ADDR' => $this->faker->ipv4,
                 ])
@@ -421,7 +451,7 @@ class TwoFactorAuthenticationTest extends TestCase
         }
 
         $request = Request::create('/', 'GET', [], [
-            '_2fa_remember' => $this->user->safeDevices()->random()['2fa_remember'],
+            '_2fa_remember' => $tokens[array_rand($tokens)],
         ], [], [
             'REMOTE_ADDR' => $this->faker->ipv4,
         ]);
@@ -459,9 +489,10 @@ class TwoFactorAuthenticationTest extends TestCase
         $max_devices = $this->app->make('config')->get('two-factor.safe_devices.max_devices');
 
         $this->travelTo($now = Date::create(2020, 01, 01, 18, 30));
+        $tokens = [];
 
         for ($i = 0; $i < $max_devices; $i++) {
-            $this->user->addSafeDevice(
+            $tokens[] = $this->user->addSafeDevice(
                 Request::create('/', 'GET', [], [], [], [
                     'REMOTE_ADDR' => $this->faker->ipv4,
                 ])
@@ -469,7 +500,7 @@ class TwoFactorAuthenticationTest extends TestCase
         }
 
         $request = Request::create('/', 'GET', [], [
-            '_2fa_remember' => $this->user->safeDevices()->random()['2fa_remember'],
+            '_2fa_remember' => $tokens[array_rand($tokens)],
         ], [], [
             'REMOTE_ADDR' => $this->faker->ipv4,
         ]);
