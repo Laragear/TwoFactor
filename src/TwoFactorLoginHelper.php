@@ -2,6 +2,7 @@
 
 namespace Laragear\TwoFactor;
 
+use Closure;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Session\Session;
@@ -13,7 +14,9 @@ use Illuminate\Support\Facades\Crypt;
 use InvalidArgumentException;
 use Laragear\TwoFactor\Exceptions\InvalidCodeException;
 
+use function array_filter;
 use function array_merge;
+use function is_string;
 use function redirect;
 use function response;
 use function view;
@@ -171,9 +174,10 @@ class TwoFactorLoginHelper
 
         // If the session is not encrypted, we will need to decrypt the credentials manually.
         if (! $this->session instanceof EncryptedStore) {
-            foreach ($original as $index => $value) {
-                $original[$index] = Crypt::decryptString($value);
-            }
+            // Credentials flashed by a previous version are an array of encrypted values.
+            $original = is_string($original)
+                ? Crypt::decrypt($original)
+                : array_map(static fn (string $value): string => Crypt::decryptString($value), $original);
         }
 
         return [array_merge($original, $credentials), $remember];
@@ -184,11 +188,12 @@ class TwoFactorLoginHelper
      */
     protected function flashData(array $credentials, bool $remember): void
     {
+        // Closures can't be stored in the session. The app passes them again on the next attempt.
+        $credentials = array_filter($credentials, static fn (mixed $value): bool => ! $value instanceof Closure);
+
         // Don't encrypt the credentials twice.
         if (! $this->session instanceof EncryptedStore) {
-            foreach ($credentials as $key => $value) {
-                $credentials[$key] = Crypt::encryptString($value);
-            }
+            $credentials = Crypt::encrypt($credentials);
         }
 
         // If the developer has set the login helper to use flash, we will use that.

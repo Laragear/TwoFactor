@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ViewErrorBag;
 use InvalidArgumentException;
 use Laragear\TwoFactor\Facades\Auth2FA;
+use Laragear\TwoFactor\TwoFactorLoginHelper;
 use Mockery;
 use Tests\Stubs\UserStub;
 use Tests\Stubs\UserTwoFactorStub;
@@ -116,13 +117,8 @@ class TwoFactorLoginHelperTest extends TestCase
             ->assertViewHas('errors', static function (ViewErrorBag $errors): bool {
                 return ! $errors->has('2fa_code');
             })
-            ->assertSessionHas('_2fa_login.credentials.email', function (string $email): bool {
-                static::assertSame($this->user->email, Crypt::decryptString($email));
-
-                return true;
-            })
-            ->assertSessionHas('_2fa_login.credentials.password', static function (string $password): bool {
-                static::assertSame('secret', Crypt::decryptString($password));
+            ->assertSessionHas('_2fa_login.credentials', function (string $credentials): bool {
+                static::assertSame($this->credentials, Crypt::decrypt($credentials));
 
                 return true;
             })
@@ -236,8 +232,7 @@ class TwoFactorLoginHelperTest extends TestCase
         $store->expects('pull')->with('_2fa_login.remember', false)->andReturn(false);
         $store->expects('put')->withArgs(function (string $key, array $input) {
             static::assertSame('_2fa_login', $key);
-            static::assertSame($this->user->email, Crypt::decryptString($input['credentials']['email']));
-            static::assertSame('secret', Crypt::decryptString($input['credentials']['password']));
+            static::assertSame($this->credentials, Crypt::decrypt($input['credentials']));
 
             return true;
         })
@@ -247,6 +242,36 @@ class TwoFactorLoginHelperTest extends TestCase
 
         $this->post('login', $this->credentials)
             ->assertViewIs('two-factor::login');
+    }
+
+    public function test_closure_credential_shows_2fa_form_and_completes_on_second_attempt(): void
+    {
+        $credentials = $this->credentials + ['scope' => fn ($query) => $query->whereNotNull('email')];
+
+        try {
+            Auth2FA::attempt($credentials);
+            $this->fail('The 2FA form was not thrown.');
+        } catch (HttpResponseException) {
+            // The form was thrown.
+        }
+
+        $this->assertGuest();
+        $this->assertIsString(session('_2fa_login.credentials'));
+
+        // The facade caches the helper and its request, so we resolve a fresh one.
+        Auth2FA::clearResolvedInstance(TwoFactorLoginHelper::class);
+        $this->app->forgetInstance(TwoFactorLoginHelper::class);
+        $this->app['request']->merge(['2fa_code' => $this->user->makeTwoFactorCode()]);
+
+        $this->assertTrue(Auth2FA::attempt(['scope' => $credentials['scope']]));
+        $this->assertAuthenticatedAs($this->user);
+    }
+
+    public function test_array_credential_shows_2fa_form(): void
+    {
+        $this->expectException(HttpResponseException::class);
+
+        Auth2FA::attempt(['email' => [$this->user->email], 'password' => 'secret']);
     }
 
     public function test_authenticates_with_encrypted_credentials_from_session(): void
@@ -264,15 +289,30 @@ class TwoFactorLoginHelperTest extends TestCase
         $this->assertAuthenticatedAs($this->user);
     }
 
+    public function test_authenticates_with_credentials_flashed_as_array_of_encrypted_values(): void
+    {
+        // Credentials flashed by a previous version are an array of encrypted values.
+        $this->session([
+            '_token' => 'u7uPAbLaMXa5AFhFotkP9aDoi71WynN9dogAXIxS',
+            '_2fa_login' => [
+                'credentials' => array_map(Crypt::encryptString(...), $this->credentials),
+                'remember' => false,
+            ],
+        ]);
+
+        $this->post('login', ['2fa_code' => $this->user->makeTwoFactorCode()])
+            ->assertSee('is authenticated')
+            ->assertSessionMissing('_2fa_login');
+
+        $this->assertAuthenticatedAs($this->user);
+    }
+
     public function test_reflashes_credentials_if_2fa_code_fails(): void
     {
         $this->session([
             '_token' => 'u7uPAbLaMXa5AFhFotkP9aDoi71WynN9dogAXIxS',
             '_2fa_login' => [
-                'credentials' => [
-                    'email' => 'eyJpdiI6IkZ1NXBzL2d5U1U3M0swYVBMMi9ObGc9PSIsInZhbHVlIjoia2xZZmtJTTVwUEdPKzFxWXF2MXc4QT09IiwibWFjIjoiMzJmZjA5MTYyOGNiNTZkYTk4M2JiNWE0YzgzZjk0MDBjZTY4M2I1YjdhMTczOGZhOGFiZDk3YmZkZmE5YjViYiIsInRhZyI6IiJ9',
-                    'password' => 'eyJpdiI6IkNTaEEzaDgrNFdNQkF4SmRsYzA5RHc9PSIsInZhbHVlIjoiMlVOWS9vSVFuclJkTEx2MXphck03dz09IiwibWFjIjoiYjU5ZWM2N2ViNzAxMjZkYjJmNzhhOWRiZTExNWRjZjM2ODNmMmM0OGRiN2RhYzQ3MzZkOGQxZjI3YjY3YzJiMyIsInRhZyI6IiJ9',
-                ],
+                'credentials' => Crypt::encrypt($this->credentials),
                 'remember' => false,
             ],
             '_flash' => [
@@ -318,13 +358,8 @@ class TwoFactorLoginHelperTest extends TestCase
         $this->post('login-with-redirect', $this->credentials)
             ->assertRedirect('foo')
             ->assertSessionHasInput('input', '2fa_code')
-            ->assertSessionHas('_2fa_login.credentials.email', function (string $email): bool {
-                static::assertSame($this->user->email, Crypt::decryptString($email));
-
-                return true;
-            })
-            ->assertSessionHas('_2fa_login.credentials.password', static function (string $password): bool {
-                static::assertSame('secret', Crypt::decryptString($password));
+            ->assertSessionHas('_2fa_login.credentials', function (string $credentials): bool {
+                static::assertSame($this->credentials, Crypt::decrypt($credentials));
 
                 return true;
             })
