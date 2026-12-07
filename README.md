@@ -866,13 +866,19 @@ public function register(): void
 
 There should be no problems using this package with Laravel Octane.
 
+## Contributing
+
+Issues are disabled. Contributions are accepted as **Pull Requests only**, against the latest stable version, following the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
+Pull Requests must be **written and submitted by a human**. Using an AI agent to help write the code is fine, as long as you understand it, answer for it, and write the PR description and discussion yourself. PRs opened or described by an automated agent will be closed.
+
 ## Security
 
 When using the [Login Helper](#logging-in), credentials are saved encrypted into the session. This can be undesirable for some applications. While this mechanism exists for convenience, you are welcome to create your own 2FA authentication flow with this package to avoid _flashing_ the credentials.
 
 One alternative is to use the `2fa.confirm` site-wide, and set the config key `two-factor.confirm.time` to `INF`.
 
-If you discover any security related issues, please email darkghosthunter@gmail.com instead of using the issue tracker.
+If you discover any security related issues, please email darkghosthunter@gmail.com instead of opening a public Pull Request.
 
 # License
 

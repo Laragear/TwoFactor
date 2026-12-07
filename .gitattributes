@@ -13,3 +13,4 @@
 /.styleci.yml       export-ignore
 /composer.lock      export-ignore
 /phpstan.neon       export-ignore
+/AGENTS.md          export-ignore
