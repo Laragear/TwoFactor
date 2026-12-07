@@ -212,17 +212,26 @@ trait TwoFactorAuthentication
      */
     protected function useRecoveryCode(string $code): bool
     {
-        if (! $this->twoFactorAuth->setRecoveryCodeAsUsed($code)) {
-            return false;
-        }
+        // Re-read the row under lock, so two requests can't both consume the same code.
+        $used = $this->twoFactorAuth->getConnection()->transaction(function () use ($code): bool {
+            $fresh = $this->twoFactorAuth->newQuery()->lockForUpdate()->find($this->twoFactorAuth->getKey());
 
-        $this->twoFactorAuth->save();
+            if (! $fresh?->setRecoveryCodeAsUsed($code)) {
+                return false;
+            }
 
-        if (! $this->hasRecoveryCodes()) {
+            $fresh->save();
+
+            $this->setRelation('twoFactorAuth', $fresh);
+
+            return true;
+        });
+
+        if ($used && ! $this->hasRecoveryCodes()) {
             event(new Events\TwoFactorRecoveryCodesDepleted($this));
         }
 
-        return true;
+        return $used;
     }
 
     /**
