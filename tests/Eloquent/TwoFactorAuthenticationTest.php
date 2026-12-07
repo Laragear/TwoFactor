@@ -372,6 +372,30 @@ class TwoFactorAuthenticationTest extends TestCase
         });
     }
 
+    public function test_code_is_accepted_once_when_requests_interleave(): void
+    {
+        $other = TwoFactorAuthentication::factory()->make();
+        $code = $other->makeCode();
+
+        $first = new class extends TwoFactorAuthentication {
+            public TwoFactorAuthentication $other;
+            public ?bool $otherResult = null;
+
+            protected function claimCode(string $code, $at = 'now'): bool
+            {
+                // The other request runs its whole check-and-set between this one's check and write.
+                $this->otherResult = $this->other->validateCode($code);
+
+                return parent::claimCode($code, $at);
+            }
+        };
+        $first = $first->newFromBuilder($other->getAttributes());
+        $first->other = $other;
+
+        static::assertFalse($first->validateCode($code));
+        static::assertTrue($first->otherResult);
+    }
+
     protected function normalizeSvg(string $svg): string
     {
         // bacon-qr-code changed the white fill and number formatting between minor versions.

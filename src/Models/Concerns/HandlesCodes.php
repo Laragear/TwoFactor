@@ -60,9 +60,7 @@ trait HandlesCodes
 
         for ($i = 0; $i <= $window; $i++) {
             if (hash_equals($this->makeCode($at, -$i), $code)) {
-                $this->setCodeAsUsed($code, $at);
-
-                return true;
+                return $this->claimCode($code, $at);
             }
         }
 
@@ -162,7 +160,21 @@ trait HandlesCodes
     }
 
     /**
+     * Claims the Code so it can't be used again. Returns false if it was already claimed.
+     */
+    protected function claimCode(string $code, DateTimeInterface|int|string $at = 'now'): bool
+    {
+        $timestamp = Carbon::createFromTimestamp($this->getTimestampFromPeriod($at, $this->window + 1));
+
+        // "add" only succeeds for the first caller, which makes the check and the write atomic.
+        // A past expiry can't be replayed now, and "add" refuses it, so it counts as accepted.
+        return $timestamp->isPast() || $this->cache->add($this->cacheKey($code), true, $timestamp);
+    }
+
+    /**
      * Sets the Code has used, so it can't be used again.
+     *
+     * @deprecated Use "claimCode()", which checks and sets the code in one atomic step.
      */
     protected function setCodeAsUsed(string $code, DateTimeInterface|int|string $at = 'now'): void
     {
