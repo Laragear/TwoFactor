@@ -87,12 +87,22 @@ class TwoFactorAuthenticationFactory extends Factory
     }
 
     /**
-     * Returns an enabled authentication.
+     * Returns a disabled authentication.
      */
-    public function enabled(): static
+    public function disabled(): static
     {
         return $this->state([
             'enabled_at' => null,
         ]);
+    }
+
+    /**
+     * Returns a disabled authentication.
+     *
+     * @deprecated It never enabled anything. Use "disabled()" instead.
+     */
+    public function enabled(): static
+    {
+        return $this->disabled();
     }
 }

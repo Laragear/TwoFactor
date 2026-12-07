@@ -397,6 +397,13 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertTrue($first->otherResult);
     }
 
+    public function test_factory_disabled_state_has_no_enabled_date(): void
+    {
+        static::assertNotNull(TwoFactorAuthentication::factory()->make()->enabled_at);
+        static::assertNull(TwoFactorAuthentication::factory()->disabled()->make()->enabled_at);
+        static::assertNull(TwoFactorAuthentication::factory()->enabled()->make()->enabled_at);
+    }
+
     protected function normalizeSvg(string $svg): string
     {
         // bacon-qr-code changed the white fill and number formatting between minor versions.
