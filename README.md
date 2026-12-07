@@ -51,6 +51,10 @@ composer require laragear/two-factor
 
 That's it.
 
+### Laravel Boost
+
+If your application uses [Laravel Boost](https://laravel.com/docs/boost), it picks up the skills and the guideline shipped with this package, so your AI agent knows how to set up, enroll, log in and protect routes with Two-Factor Authentication. After you update the package, run `php artisan boost:update` to refresh them.
+
 ### How this works
 
 This package adds a **Contract** to detect if a user, after the credentials are deemed valid, should use Two-Factor Authentication as a second layer of authentication.
