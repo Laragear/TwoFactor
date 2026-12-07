@@ -567,4 +567,24 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertTrue($this->user->validateTwoFactorCode($code));
         static::assertFalse($this->user->validateTwoFactorCode($code));
     }
+
+    protected function tearDown(): void
+    {
+        TwoFactorAuthentication::generateRecoveryCodesUsing();
+
+        parent::tearDown();
+    }
+
+    public function test_recovery_code_is_used_once_by_two_instances(): void
+    {
+        $recovery = $this->user->getRecoveryCodes()->firstWhere('used_at', null)['code'];
+
+        $first = UserTwoFactorStub::find($this->user->getKey());
+        $second = UserTwoFactorStub::find($this->user->getKey());
+        $first->twoFactorAuth;
+        $second->twoFactorAuth; // both relations are loaded before either one writes
+
+        static::assertTrue($first->validateTwoFactorCode($recovery));
+        static::assertFalse($second->validateTwoFactorCode($recovery));
+    }
 }
