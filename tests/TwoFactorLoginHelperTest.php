@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Session\EncryptedStore;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ViewErrorBag;
@@ -153,6 +155,24 @@ class TwoFactorLoginHelperTest extends TestCase
 
         $this->post('login', $this->credentials + ['2fa_code' => $this->user->getRecoveryCodes()->first()['code']])
             ->assertSee('is authenticated');
+    }
+
+    public function test_wrong_code_dispatches_failed_event(): void
+    {
+        Event::fake([Failed::class]);
+
+        $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+
+        Event::assertDispatchedTimes(Failed::class, 1);
+    }
+
+    public function test_missing_code_does_not_dispatch_failed_event(): void
+    {
+        Event::fake([Failed::class]);
+
+        $this->post('login', $this->credentials);
+
+        Event::assertNotDispatched(Failed::class);
     }
 
     public function test_authenticates_2fa_user_with_credentials_and_totp_code(): void
