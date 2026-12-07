@@ -298,6 +298,10 @@ class TwoFactorLoginHelperTest extends TestCase
                 'credentials' => array_map(Crypt::encryptString(...), $this->credentials),
                 'remember' => false,
             ],
+            '_flash' => [
+                'new' => [],
+                'old' => ['_2fa_login'],
+            ],
         ]);
 
         $this->post('login', ['2fa_code' => $this->user->makeTwoFactorCode()])
