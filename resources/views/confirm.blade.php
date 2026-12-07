@@ -7,7 +7,7 @@
             {{ trans('two-factor::messages.continue') }}
         </p>
         <div class="form-row justify-content-center py-3">
-            @if($errors->hasAny())
+            @if($errors->isNotEmpty())
                 <div class="col-12 alert alert-danger pb-0">
                     <ul>
                         @foreach ($errors->all() as $error)
