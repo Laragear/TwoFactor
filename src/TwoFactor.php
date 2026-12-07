@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Laragear\TwoFactor\Contracts\TwoFactorAuthenticatable;
 use Laragear\TwoFactor\Exceptions\InvalidCodeException;
 
@@ -76,16 +77,34 @@ class TwoFactor
             return true;
         }
 
-        // If the code is valid, return true only after we try to save the safe device.
-        if ($this->requestHasCode() && $user->validateTwoFactorCode($this->getCode())) {
-            if ($this->isSafeDevicesEnabled() && $this->wantsToAddDevice()) {
-                $user->addSafeDevice($this->request);
-            }
-
-            return true;
+        if (! $this->requestHasCode()) {
+            return false;
         }
 
-        return false;
+        $max = $this->config->get('two-factor.rate_limit.max_attempts');
+
+        $key = 'two-factor|'.$user::class.'|'.$user->getAuthIdentifier();
+
+        // Once the codes reach the limit, refuse even a correct one until it decays. The hit() method
+        // increments atomically, so parallel requests cannot all pass a separate check before counting.
+        if ($max !== null && RateLimiter::hit($key, $this->config->get('two-factor.rate_limit.decay_seconds', 60)) > $max) {
+            return false;
+        }
+
+        if (! $user->validateTwoFactorCode($this->getCode())) {
+            return false;
+        }
+
+        if ($max !== null) {
+            RateLimiter::clear($key);
+        }
+
+        // Return true only after we try to save the safe device.
+        if ($this->isSafeDevicesEnabled() && $this->wantsToAddDevice()) {
+            $user->addSafeDevice($this->request);
+        }
+
+        return true;
     }
 
     /**

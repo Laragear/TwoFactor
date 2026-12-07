@@ -95,6 +95,66 @@ class TwoFactorLoginHelperTest extends TestCase
         $this->assertAuthenticatedAs($this->user);
     }
 
+    public function test_correct_code_is_accepted_after_many_wrong_codes_by_default(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+        }
+
+        $this->post('login', $this->credentials + ['2fa_code' => $this->user->makeTwoFactorCode()])
+            ->assertSee('is authenticated');
+    }
+
+    public function test_refuses_correct_code_after_max_attempts(): void
+    {
+        config(['two-factor.rate_limit.max_attempts' => 5]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+        }
+
+        $this->post('login', $this->credentials + ['2fa_code' => $this->user->makeTwoFactorCode()]);
+
+        $this->assertGuest();
+    }
+
+    public function test_accepts_correct_code_after_rate_limit_decays(): void
+    {
+        config(['two-factor.rate_limit.max_attempts' => 5]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+        }
+
+        $this->travel(61)->seconds();
+
+        $this->post('login', $this->credentials + ['2fa_code' => $this->user->makeTwoFactorCode()])
+            ->assertSee('is authenticated');
+
+        $this->assertAuthenticatedAs($this->user);
+    }
+
+    public function test_correct_code_clears_the_attempts_counter(): void
+    {
+        config(['two-factor.rate_limit.max_attempts' => 5]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+        }
+
+        $this->post('login', $this->credentials + ['2fa_code' => $this->user->makeTwoFactorCode()])
+            ->assertSee('is authenticated');
+
+        $this->app['auth']->guard('web')->logout();
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->post('login', $this->credentials + ['2fa_code' => '000000']);
+        }
+
+        $this->post('login', $this->credentials + ['2fa_code' => $this->user->getRecoveryCodes()->first()['code']])
+            ->assertSee('is authenticated');
+    }
+
     public function test_authenticates_2fa_user_with_credentials_and_totp_code(): void
     {
         $this->post('login', $this->credentials + [

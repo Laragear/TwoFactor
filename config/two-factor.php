@@ -54,6 +54,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Rate Limit
+    |--------------------------------------------------------------------------
+    |
+    | Codes sent when login in are counted for each user. After reaching the
+    | maximum attempts, any code is refused until the decay time passes, even
+    | if the code is correct. The decay time is set in seconds. It is disabled
+    | by default, set a number of attempts to enable it.
+    |
+    */
+
+    'rate_limit' => [
+        'max_attempts' => null,
+        'decay_seconds' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Require Two-Factor Middleware
     |--------------------------------------------------------------------------
     |
