@@ -77,7 +77,7 @@ trait HandlesRecoveryCodes
 
         return Collection::times($amount, static function (int $iteration) use ($generator, $amount, $length): array {
             return [
-                'code' => $generator($length, $iteration, $amount),
+                'code' => (string) $generator($length, $iteration, $amount),
                 'used_at' => null,
             ];
         });

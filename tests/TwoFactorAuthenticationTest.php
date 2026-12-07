@@ -587,4 +587,21 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertTrue($first->validateTwoFactorCode($recovery));
         static::assertFalse($second->validateTwoFactorCode($recovery));
     }
+
+    public function test_integer_recovery_codes_are_strings_and_validate(): void
+    {
+        TwoFactorAuthentication::generateRecoveryCodesUsing(fn () => 12345678);
+
+        $user = UserTwoFactorStub::create([
+            'name' => 'num',
+            'email' => 'num@test.com',
+            'password' => UserStub::PASSWORD_SECRET,
+        ]);
+        $user->twoFactorAuth()->save(TwoFactorAuthentication::factory()->make());
+
+        $fresh = UserTwoFactorStub::find($user->getKey());
+
+        static::assertSame('12345678', $fresh->getRecoveryCodes()->first()['code']);
+        static::assertTrue($fresh->validateTwoFactorCode('12345678'));
+    }
 }
