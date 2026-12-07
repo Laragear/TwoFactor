@@ -3,6 +3,8 @@
 namespace Tests\Http\Middleware;
 
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Laragear\TwoFactor\Http\Controllers\ConfirmTwoFactorCodeController;
 use Tests\CreatesTwoFactorUser;
 use Tests\Stubs\UserStub;
@@ -10,6 +12,7 @@ use Tests\TestCase;
 
 use function now;
 use function trans;
+use function view;
 
 class ConfirmTwoFactorEnabledTest extends TestCase
 {
@@ -34,6 +37,15 @@ class ConfirmTwoFactorEnabledTest extends TestCase
 
         $router->get('confirm', [ConfirmTwoFactorCodeController::class, 'form'])->name('2fa.confirm');
         $router->post('confirm', [ConfirmTwoFactorCodeController::class, 'confirm']);
+    }
+
+    public function test_confirm_view_shows_validation_errors(): void
+    {
+        // Rendered by path: a published copy of the view may shadow the package one.
+        $message = 'The Code is invalid or has expired.';
+        $errors = (new ViewErrorBag())->put('default', new MessageBag(['2fa_code' => $message]));
+
+        $this->assertStringContainsString($message, view()->file(__DIR__.'/../../../resources/views/confirm.blade.php', ['errors' => $errors])->render());
     }
 
     public function test_guest_cant_access(): void
