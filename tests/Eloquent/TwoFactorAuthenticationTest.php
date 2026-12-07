@@ -282,8 +282,8 @@ class TwoFactorAuthenticationTest extends TestCase
             ? __DIR__.'/../Stubs/QrStub-v3.svg'
             : __DIR__.'/../Stubs/QrStub.svg';
 
-        static::assertStringEqualsFile($stub, $tfa->toQr());
-        static::assertStringEqualsFile($stub, $tfa->render());
+        static::assertSame($this->normalizeSvg(file_get_contents($stub)), $this->normalizeSvg($tfa->toQr()));
+        static::assertSame($this->normalizeSvg(file_get_contents($stub)), $this->normalizeSvg($tfa->render()));
     }
 
     public function test_serializes_to_qr_and_renders_to_qr_with_custom_values(): void
@@ -306,8 +306,8 @@ class TwoFactorAuthenticationTest extends TestCase
             ? __DIR__.'/../Stubs/CustomQrStub-v3.svg'
             : __DIR__.'/../Stubs/CustomQrStub.svg';
 
-        static::assertStringEqualsFile($stub, $tfa->toQr());
-        static::assertStringEqualsFile($stub, $tfa->render());
+        static::assertSame($this->normalizeSvg(file_get_contents($stub)), $this->normalizeSvg($tfa->toQr()));
+        static::assertSame($this->normalizeSvg(file_get_contents($stub)), $this->normalizeSvg($tfa->render()));
     }
 
     public function test_serializes_uri_to_json(): void
@@ -370,5 +370,11 @@ class TwoFactorAuthenticationTest extends TestCase
         TwoFactorAuthentication::factory()->make()->recovery_codes->each(static function (array $code): void {
             static::assertSame('foo', $code['code']);
         });
+    }
+
+    protected function normalizeSvg(string $svg): string
+    {
+        // bacon-qr-code changed the white fill and number formatting between minor versions.
+        return preg_replace('/(\d+)\.000/', '$1', str_replace('#fefefe', '#ffffff', $svg));
     }
 }
