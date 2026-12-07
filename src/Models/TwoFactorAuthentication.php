@@ -160,6 +160,7 @@ class TwoFactorAuthentication extends Model implements TwoFactorTotp
             $table->id();
 
             $this->createMorph($table, 'authenticatable', 'two_factor_authenticatable_index');  // @phpstan-ignore-line
+            $table->unique(['authenticatable_type', 'authenticatable_id'], 'two_factor_authenticatable_unique');
 
             $table->text('shared_secret');
             $table->timestampTz('enabled_at')->nullable();

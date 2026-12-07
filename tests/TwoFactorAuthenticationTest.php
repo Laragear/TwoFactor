@@ -604,4 +604,14 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertSame('12345678', $fresh->getRecoveryCodes()->first()['code']);
         static::assertTrue($fresh->validateTwoFactorCode('12345678'));
     }
+
+    public function test_refuses_two_authentications_for_the_same_model(): void
+    {
+        $this->expectException(\Illuminate\Database\QueryException::class);
+
+        TwoFactorAuthentication::factory()->create([
+            'authenticatable_type' => UserTwoFactorStub::class,
+            'authenticatable_id' => $this->user->getKey(),
+        ]);
+    }
 }
