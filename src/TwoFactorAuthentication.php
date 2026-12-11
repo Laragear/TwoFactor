@@ -130,9 +130,10 @@ trait TwoFactorAuthentication
      */
     public function confirmTwoFactorAuth(string $code): bool
     {
-        // If the Two-Factor is already enabled, there is no need to re-confirm the code.
+        // If the Two-Factor is already enabled, the code must still be valid, but there
+        // is nothing else to enable or regenerate.
         if ($this->hasTwoFactorEnabled()) {
-            return true;
+            return $this->validateCode($code);
         }
 
         if ($this->validateCode($code)) {

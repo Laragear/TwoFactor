@@ -45,7 +45,7 @@ public function confirmTwoFactor(Request $request)
 
 If the code fails, tell the user to check the device time zone, or call `createTwoFactorAuth()` again for a new secret.
 
-`hasTwoFactorEnabled()` tells if a user is enrolled. `confirmTwoFactorAuth()` returns `true` at once for a user who is already enrolled.
+`hasTwoFactorEnabled()` tells if a user is enrolled. For a user who is already enrolled, `confirmTwoFactorAuth()` only checks the code: it returns `true` for a valid code and `false` otherwise, and changes nothing.
 
 ## Recovery codes
 
