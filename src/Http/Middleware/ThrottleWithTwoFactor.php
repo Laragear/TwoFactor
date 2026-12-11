@@ -45,7 +45,7 @@ class ThrottleWithTwoFactor
     /**
      * A callback that should be used to determine if the request should be throttled or not.
      *
-     * @var \Closure(\Illuminate\Http\Request): bool
+     * @var \Closure(\Illuminate\Http\Request, \Laragear\TwoFactor\Http\Middleware\ThrottleWithTwoFactor): bool
      */
     public static Closure $shouldThrottle;
 
