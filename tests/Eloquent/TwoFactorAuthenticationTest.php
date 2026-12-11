@@ -269,6 +269,17 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertEquals($uri, $tfa->toUri());
     }
 
+    public function test_serializes_to_uri_with_custom_period(): void
+    {
+        $tfa = TwoFactorAuthentication::factory()->make([
+            'label' => 'quz:test@foo.com',
+            'shared_secret' => static::SECRET,
+            'seconds' => 60,
+        ]);
+
+        static::assertStringContainsString('&period=60', $tfa->toUri());
+    }
+
     public function test_serializes_to_qr_and_renders_to_qr(): void
     {
         $tfa = TwoFactorAuthentication::factory()->withRecovery()->withSafeDevices()->make([
