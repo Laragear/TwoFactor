@@ -220,11 +220,26 @@ class TwoFactorAuthenticationTest extends TestCase
         $this->user->refresh();
 
         static::assertTrue($this->user->hasTwoFactorEnabled());
-        static::assertTrue($this->user->validateTwoFactorCode($code));
         static::assertEquals($old_now, $this->user->twoFactorAuth->enabled_at);
         static::assertEquals($secret, $this->user->twoFactorAuth->shared_secret);
 
         $event->assertNotDispatched(TwoFactorRecoveryCodesGenerated::class);
+    }
+
+    public function test_doesnt_confirm_with_invalid_code_when_already_enabled(): void
+    {
+        static::assertTrue($this->user->hasTwoFactorEnabled());
+
+        static::assertFalse($this->user->confirmTwoFactorAuth('000000'));
+        static::assertFalse($this->user->confirmTwoFactorAuth('invalid'));
+    }
+
+    public function test_doesnt_confirm_same_code_twice_when_already_enabled(): void
+    {
+        $code = $this->user->makeTwoFactorCode();
+
+        static::assertTrue($this->user->confirmTwoFactorAuth($code));
+        static::assertFalse($this->user->confirmTwoFactorAuth($code));
     }
 
     public function test_doesnt_confirm_two_factor_auth_with_old_recovery_code(): void
