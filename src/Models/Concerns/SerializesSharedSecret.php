@@ -29,6 +29,8 @@ trait SerializesSharedSecret
             'secret' => $this->shared_secret,
             'algorithm' => strtoupper($this->attributes['algorithm']),
             'digits' => $this->attributes['digits'],
+            // Authenticator apps assume 30 seconds, so only send the period when it differs.
+            'period' => ($this->attributes['seconds'] ?? 30) != 30 ? $this->attributes['seconds'] : null,
         ], '', '&', PHP_QUERY_RFC3986);
 
         return 'otpauth://totp/'.rawurlencode($this->attributes['label'])."?$query";
