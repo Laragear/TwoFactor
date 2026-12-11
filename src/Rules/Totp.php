@@ -6,6 +6,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
 use Laragear\TwoFactor\Contracts\TwoFactorAuthenticatable;
 
+use function is_int;
 use function is_string;
 
 /**
@@ -26,8 +27,9 @@ class Totp
      */
     public function validate(string $attribute, mixed $value, array $parameters): bool
     {
-        return is_string($value)
+        // JSON requests may send the code as an integer.
+        return (is_string($value) || is_int($value))
             && $this->user instanceof TwoFactorAuthenticatable
-            && $this->user->validateTwoFactorCode($value, Arr::first($parameters) !== 'code');
+            && $this->user->validateTwoFactorCode((string) $value, Arr::first($parameters) !== 'code');
     }
 }

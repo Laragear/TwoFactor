@@ -111,6 +111,26 @@ class TotpRuleTest extends TestCase
         static::assertFalse($fails);
     }
 
+    public function test_validator_succeeds_if_code_is_integer(): void
+    {
+        $this->travelTo($now = Date::create(2020, 04, 01, 16, 30));
+
+        $this->actingAs($this->user);
+
+        // The secret is random, so look for a period whose code has no leading zero,
+        // because casting to integer would lose it.
+        do {
+            $code = $this->user->makeTwoFactorCode($now);
+            $now = $now->addSeconds(30);
+        } while (str_starts_with($code, '0'));
+
+        $this->travelTo($now->subSeconds(30));
+
+        $fails = validator(['code' => (int) $code], ['code' => 'totp'])->fails();
+
+        static::assertFalse($fails);
+    }
+
     public function test_validator_succeeds_if_code_is_recovery(): void
     {
         $this->actingAs($this->user);
@@ -126,6 +146,8 @@ class TotpRuleTest extends TestCase
 
     public function test_validator_fails_if_code_is_recovery_and_excludes_recovery_codes(): void
     {
+        $this->actingAs($this->user);
+
         $validator = $this->app->make('validator')->make([
             'code' => $this->user->generateRecoveryCodes()->first()['code'],
         ], [
