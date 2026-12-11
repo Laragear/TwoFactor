@@ -6,14 +6,18 @@ use Closure;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\DateFactory;
 use Laragear\TwoFactor\Contracts\TwoFactorAuthenticatable as TwoFactor;
 
+use function array_map;
 use function array_pad;
 use function explode;
 use function is_string;
+use function trans;
+use function url;
 
 class ThrottleWithTwoFactor
 {
@@ -25,7 +29,7 @@ class ThrottleWithTwoFactor
     public const THROTTLED_KEY = 'throttled';
 
     /**
-     * The default key to check when the rate limiter should be bypassed.
+     * The default key to check when the rate limiter should be bypassed after confirming.
      *
      * @const string
      */
@@ -41,7 +45,7 @@ class ThrottleWithTwoFactor
     /**
      * A callback that should be used to determine if the request should be throttled or not.
      *
-     * @var \Closure(\Illuminate\Http\Request): bool
+     * @var \Closure(\Illuminate\Http\Request, \Laragear\TwoFactor\Http\Middleware\ThrottleWithTwoFactor): bool
      */
     public static Closure $shouldThrottle;
 
@@ -67,6 +71,11 @@ class ThrottleWithTwoFactor
         $sessionKey = $this->config->get('two-factor.throttle.session_key');
 
         if ($user instanceof TwoFactor && $user->hasTwoFactorEnabled() && $this->isThrottling($request, $sessionKey)) {
+            // Once throttled, the user must confirm the code before continuing.
+            if ($request->session()->has($sessionKey.'.'.self::THROTTLED_KEY)) {
+                return $this->throttleUser($request, $sessionKey);
+            }
+
             $key = $this->getRateLimiterKey($request);
 
             [$tries, $decay] = $this->parseConfiguredAttempts();
@@ -82,24 +91,27 @@ class ThrottleWithTwoFactor
     }
 
     /**
-     * Checks if the session has as a bypass timestamp, and it's set in the future.
+     * Checks if the request should be throttled, is not the confirmation itself, and has no bypass.
      */
     protected function isThrottling(Request $request, string $sessionKey): bool
     {
-        $shouldThrottle = (static::$shouldThrottle)($request);
-
-        // If the expiration timestamp exists, check is not set in the future (has expired).
-        if ($shouldThrottle && $expiresAt = $request->session()->get($sessionKey.self::EXPIRES_AT_KEY, 0)) {
-            return $this->date->createFromTimestamp($expiresAt)->isPast();
+        if (! (static::$shouldThrottle)($request, $this)) {
+            return false;
         }
 
-        return true;
+        // The confirmation route must be always reachable, or the user could never confirm.
+        if ($request->url() === url()->route($this->config->get('two-factor.throttle.route'))) {
+            return false;
+        }
+
+        // The user confirmed the code and the bypass timestamp has not expired yet.
+        return $request->session()->get($sessionKey.'.'.self::EXPIRES_AT_KEY, 0) < $this->date->now()->getTimestamp();
     }
 
     /**
      * Parses the attempts configuration.
      *
-     * @return array{0: int, 1: int|null}
+     * @return array{0: int, 1: int}
      */
     protected function parseConfiguredAttempts(): array
     {
@@ -109,25 +121,19 @@ class ThrottleWithTwoFactor
             ? explode(',', $values, 2)
             : $this->config->get('two-factor.throttle.tries');
 
-        return array_pad($values, 2, null);
+        return array_map('intval', array_pad($values, 2, 60));
     }
 
     /**
      * Throttles the user, setting a flag in the session and redirecting him to an especial route.
      */
-    protected function throttleUser(Request $request, string $sessionKey): RedirectResponse
+    protected function throttleUser(Request $request, string $sessionKey): RedirectResponse|JsonResponse
     {
-        [
-            'two-factor.throttle.route' => $route,
-            'two-factor.throttle.lifetime' => $expiresAt,
-        ] = $this->config->get([
-            'two-factor.throttle.route',
-            'two-factor.throttle.lifetime',
-        ]);
+        $request->session()->put($sessionKey.'.'.static::THROTTLED_KEY, true);
 
-        $request->session()->put($sessionKey.static::EXPIRES_AT_KEY, $this->date->now()->addMinutes($expiresAt));
-
-        return $this->factory->redirectToRoute($route);
+        return $request->expectsJson()
+            ? $this->factory->json(['message' => trans('two-factor::messages.required')], 403)
+            : $this->factory->redirectGuest(url()->route($this->config->get('two-factor.throttle.route')));
     }
 
     /**

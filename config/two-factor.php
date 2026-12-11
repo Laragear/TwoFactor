@@ -71,6 +71,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Throttling Middleware
+    |--------------------------------------------------------------------------
+    |
+    | The global throttling middleware asks users with 2FA enabled to confirm a
+    | 2FA Code once they exceed an amount of requests. It is disabled by default.
+    | Set "enabled" to true, or to a "tries,decay" string like "6,60" to set the
+    | threshold. The user is sent to the route, which must use the controller
+    | "ThrottlesTwoFactorCodeController", and then skips the throttling for the
+    | lifetime in minutes.
+    |
+    */
+
+    'throttle' => [
+        'enabled' => env('OTP_THROTTLE', false),
+        'tries' => [6, 60],
+        'session_key' => '_totp_throttle',
+        'route' => '2fa.throttle',
+        'lifetime' => 10,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Require Two-Factor Middleware
     |--------------------------------------------------------------------------
     |
