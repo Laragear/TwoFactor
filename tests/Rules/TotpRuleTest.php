@@ -117,10 +117,14 @@ class TotpRuleTest extends TestCase
 
         $this->actingAs($this->user);
 
-        $code = $this->user->makeTwoFactorCode($now);
+        // The secret is random, so look for a period whose code has no leading zero,
+        // because casting to integer would lose it.
+        do {
+            $code = $this->user->makeTwoFactorCode($now);
+            $now = $now->addSeconds(30);
+        } while (str_starts_with($code, '0'));
 
-        // Casting would lose a leading zero, so the test needs a code without it.
-        static::assertStringStartsNotWith('0', $code);
+        $this->travelTo($now->subSeconds(30));
 
         $fails = validator(['code' => (int) $code], ['code' => 'totp'])->fails();
 
