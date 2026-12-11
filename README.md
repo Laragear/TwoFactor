@@ -385,14 +385,14 @@ Route::get('2fa-confirm', [ConfirmTwoFactorCodeController::class, 'form'])
 Route::post('2fa-confirm', [ConfirmTwoFactorCodeController::class, 'confirm']);
 ```
 
-Since a user without 2FA enabled won't be asked for a code, you can combine the middleware with `2fa.require` to ensure confirming is mandatory for users without 2FA enabled.
+Since a user without 2FA enabled won't be asked for a code, you can combine the middleware with `2fa.enabled` to ensure confirming is mandatory for users without 2FA enabled.
 
 ```php
 use Illuminate\Support\Facades\Route;
 
 Route::get('api/token', function () {
     // ...
-})->middleware('2fa.require', '2fa.confirm');
+})->middleware('2fa.enabled', '2fa.confirm');
 ```
 
 #### Force confirmation
@@ -406,11 +406,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('api/token', function () {
     // ...
-})->middleware('2fa.require', '2fa.confirm:force');
+})->middleware('2fa.enabled', '2fa.confirm:force');
 
 Route::get('api/important-token', function () {
     // ...
-})->middleware('2fa.require', '2fa.confirm:my-redirect-route-name,true');
+})->middleware('2fa.enabled', '2fa.confirm:my-redirect-route-name,true');
 ```
 
 ### Throttling Middleware
@@ -796,70 +796,63 @@ The above will render `users.myapp.com:john@gmail.com` or `admin.myapp.com:John 
 
 ## Migration
 
-This packages comes with a very hands-off approach for migrations. If you check the migration `...create_two_factor_authentications_table.php`, you will see something like this:
+This package comes with a very hands-off approach for migrations. If you check the migration `...create_two_factor_authentications_table.php`, you will see something like this:
 
 ```php
 use Illuminate\Database\Schema\Blueprint;
-use Laragear\TwoFactor\Migrations\TwoFactorAuthenticationMigration;
+use Laragear\TwoFactor\Models\TwoFactorAuthentication;
 
-return new class extends TwoFactorAuthenticationMigration
-{
-    /**
-     * Add additional columns to the table
-     */
-    public function addCustomColumns(Blueprint $table): void
-    {
-        // Here you can add custom columns to the Two Factor table.
-        //
-        // $table->string('alias')->nullable();
-    }
-};
+return TwoFactorAuthentication::migration()->with(function (Blueprint $table) {
+    // Here you can add custom columns to the Two Factor table.
+    //
+    // $table->string('alias')->nullable();
+});
 ```
 
-The schema of the table is handled internally. The `addCustomColumns()` method gives you the opportunity to add more columns to the table.
+The schema of the table is handled internally. The `with()` method gives you the opportunity to add more columns to the table.
 
 If you need to execute logic after creating the table, or before dropping it, use the `afterUp()` and `beforeDown()` methods, respectively.
 
 ```php
 use Illuminate\Database\Schema\Blueprint;
+use Laragear\TwoFactor\Models\TwoFactorAuthentication;
 
-public function afterUp(Blueprint $table)
-{
-    $table->foreignId('authenticatable_id')->references('id')->on('users');
-}
-
-public function beforeDown(Blueprint $table)
-{
-    $table->dropForeign('authenticatable_id');
-}
+return TwoFactorAuthentication::migration()
+    ->afterUp(function (Blueprint $table) {
+        // ...
+    })
+    ->beforeDown(function (Blueprint $table) {
+        // ...
+    });
 ```
 
 ### Morphs
 
-By default, the table uses the default id of the Query Builder, `Builder::$defaultMorphKeyType`. If you want to change the morph key type for only this table, you may set the `$morphsType` property of the migration to `uuid` or `ulid`.
-
-```php
-use Illuminate\Database\Schema\Blueprint;
-use Laragear\TwoFactor\Migrations\TwoFactorAuthenticationMigration;
-
-return new class extends TwoFactorAuthenticationMigration
-{
-    protected string $morphsType = 'ulid'
-};
-```
-
-## Custom table name
-
-By default, the `TwoFactorAuthentication` model will use the `two_factor_authentications` name for the table. If you want to change the name for whatever reason, set the table using the `$useTable` static property of the `TwoFactorAuthentication` model. You should do this on the `register()` method of your `AppServiceProvider`.
+By default, the table uses the default morph key type of the Query Builder. If your models use UUID or ULID primary keys, you may change the morph type of the migration for only this table.
 
 ```php
 use Laragear\TwoFactor\Models\TwoFactorAuthentication;
 
-public function register(): void
-{
-    TwoFactorAuthentication::$useTable = 'my_custom_table';
-}
+return TwoFactorAuthentication::migration()->morphUuid;
 ```
+
+See the [migration customization guide](DATABASE.md#migration-customization) for more details.
+
+## Custom table name
+
+By default, the `TwoFactorAuthentication` model will use the `two_factor_authentications` name for the table. If you want to change the name for whatever reason, use the `customize()` method of the model. You should do this in your `bootstrap/app.php`. The migration picks up the new table name automatically.
+
+```php
+use Illuminate\Foundation\Application;
+use Laragear\TwoFactor\Models\TwoFactorAuthentication;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->booted(function () {
+        TwoFactorAuthentication::customize('my_custom_table');
+    })->create();
+```
+
+See the [model customization guide](DATABASE.md#model-customization) for more details.
 
 ## Laravel Octane Compatibility
 
