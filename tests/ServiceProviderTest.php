@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Laragear\MetaTesting\InteractsWithServiceProvider;
 use Laragear\TwoFactor\Http\Middleware\ConfirmTwoFactorCode;
 use Laragear\TwoFactor\Http\Middleware\RequireTwoFactorEnabled;
+use Laragear\TwoFactor\Http\Middleware\ThrottleWithTwoFactor;
 use Laragear\TwoFactor\Rules\Totp;
 use Laragear\TwoFactor\TwoFactorServiceProvider;
 
@@ -46,6 +47,14 @@ class ServiceProviderTest extends TestCase
 
         static::assertArrayHasKey('2fa.confirm', $this->app->make('router')->getMiddleware());
         static::assertSame(ConfirmTwoFactorCode::class, $this->app->make('router')->getMiddleware()['2fa.confirm']);
+    }
+
+    public function test_throttle_middleware_is_disabled_by_default(): void
+    {
+        static::assertNotContains(
+            ThrottleWithTwoFactor::class,
+            $this->app->make('router')->getMiddlewareGroups()['web'] ?? []
+        );
     }
 
     public function test_registers_validation_rule(): void

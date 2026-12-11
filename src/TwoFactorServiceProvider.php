@@ -64,7 +64,8 @@ class TwoFactorServiceProvider extends ServiceProvider
         $this->withMiddleware(Http\Middleware\ConfirmTwoFactorCode::class)->as('2fa.confirm');
 
         if ($config->get('two-factor.throttle.enabled')) {
-            $this->withMiddleware(Http\Middleware\ThrottleWithTwoFactor::class)->globally();
+            // It needs the session and the authenticated user, so it can't be a global middleware.
+            $this->withMiddleware(Http\Middleware\ThrottleWithTwoFactor::class)->inGroup('web');
         }
 
         $this->withValidationRule('totp',

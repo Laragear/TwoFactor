@@ -415,15 +415,15 @@ Route::get('api/important-token', function () {
 
 ### Throttling Middleware
 
-This library includes a global throttling middleware. It will trigger a TOTP confirmation once a number of Requests done to the application exceed a default threshold. 
+This library includes a throttling middleware for the `web` middleware group. It will trigger a TOTP confirmation once a number of Requests done by a user with 2FA enabled exceed a default threshold. It is disabled by default.
 
-To enable the global middleware, set the `OTP_THROTTLE` environment variable to `true`.
+To enable the middleware, set the `OTP_THROTTLE` environment variable to `true`.
 
 ```dotenv
-OTP_THROTTLE
+OTP_THROTTLE=true
 ```
 
-Alternatively, you can enable it globally and also set the threshold using `{tries},{decay}` notation. For example, to change the threshold to a maximum of 3 requests each 15 seconds.
+Alternatively, you can enable it and also set the threshold using `{tries},{decay}` notation. For example, to change the threshold to a maximum of 3 requests each 15 seconds.
 
 ```dotenv
 OTP_THROTTLE=3,15
@@ -434,6 +434,18 @@ You may configure the global throttling additional features in the [configuratio
 > [!IMPORTANT]
 > 
 > The Throttling Middleware uses your application [Rate Limiter](https://laravel.com/docs/12.x/rate-limiting).
+
+Once the user is throttled, it is redirected to the route set in the `throttle.route` configuration key, `2fa.throttle` by default. You need to register this route with the `ThrottlesTwoFactorCodeController`. When the user confirms a valid code, the throttling is skipped for the configured `lifetime`.
+
+```php
+use Illuminate\Support\Facades\Route;
+use Laragear\TwoFactor\Http\Controllers\ThrottlesTwoFactorCodeController;
+
+Route::get('2fa-throttle', [ThrottlesTwoFactorCodeController::class, 'form'])
+    ->name('2fa.throttle');
+
+Route::post('2fa-throttle', [ThrottlesTwoFactorCodeController::class, 'confirm']);
+```
 
 #### Using a custom throttle key
 
@@ -606,10 +618,12 @@ return [
         'margin' => 4
     ],
     'throttle' => [
-        'enable' => env('OTP_THROTTLE'),
-        'amount' => [6, 60],
-        'route' => '2fa.confirm'
-    ]
+        'enabled' => env('OTP_THROTTLE', false),
+        'tries' => [6, 60],
+        'session_key' => '_totp_throttle',
+        'route' => '2fa.throttle',
+        'lifetime' => 10,
+    ],
 ];
 ```
 
@@ -759,16 +773,16 @@ This controls the size and margin used to create the QR Code, which are created 
 ```php
 return [
     'throttle' => [
-        'enable' => env('OTP_THROTTLE', false),
+        'enabled' => env('OTP_THROTTLE', false),
         'tries' => [6, 60],
         'session_key' => '_totp_throttle',
-        'route' => '2fa.throttle'
-        'lifetime' => 10
+        'route' => '2fa.throttle',
+        'lifetime' => 10,
     ],
 ];
 ```
 
-This configures the [throttling global middleware](#throttling-middleware). The most important part is the route to redirect the user once the application throttles the user request, and where in the session to save this data.
+This configures the [throttling middleware](#throttling-middleware). The most important part is the route to redirect the user once the application throttles the user request, and where in the session to save this data.
 
 The `lifetime` key sets how many minutes to "bypass" the throttler after the user has been already throttled.
 
