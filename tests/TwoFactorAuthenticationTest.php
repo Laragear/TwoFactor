@@ -309,6 +309,18 @@ class TwoFactorAuthenticationTest extends TestCase
         static::assertFalse($this->user->validateTwoFactorCode($recovery_code));
     }
 
+    public function test_validates_recovery_code_ignoring_case(): void
+    {
+        $recovery_code = $this->user->getRecoveryCodes()->random()['code'];
+
+        static::assertTrue($this->user->validateTwoFactorCode(strtolower($recovery_code)));
+        static::assertFalse($this->user->validateTwoFactorCode($recovery_code));
+        static::assertSame(
+            $recovery_code,
+            $this->user->getRecoveryCodes()->whereNotNull('used_at')->first()['code']
+        );
+    }
+
     public function test_doesnt_validates_two_factor_code_with_recovery_code_when_excluded(): void
     {
         $this->travelTo(Date::create(2020, 01, 01, 18, 30));

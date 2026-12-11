@@ -5,6 +5,7 @@ namespace Laragear\TwoFactor\Models\Concerns;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
+use function hash_equals;
 use function is_int;
 use function now;
 use function strtoupper;
@@ -31,10 +32,16 @@ trait HandlesRecoveryCodes
      */
     protected function getUnusedRecoveryCodeIndex(string $code): int|null|bool
     {
-        return $this->recovery_codes?->search([
-            'code' => $code,
-            'used_at' => null,
-        ], true);
+        $found = false;
+
+        // Every code is compared (no early exit) in constant time, ignoring case.
+        foreach ($this->recovery_codes ?? [] as $index => $recovery) {
+            if (hash_equals(strtoupper((string) $recovery['code']), strtoupper($code)) && $recovery['used_at'] === null) {
+                $found = $found === false ? $index : $found;
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -49,7 +56,7 @@ trait HandlesRecoveryCodes
         }
 
         $this->recovery_codes = $this->recovery_codes->put($index, [
-            'code' => $code,
+            'code' => $this->recovery_codes[$index]['code'],
             'used_at' => now(),
         ]);
 
