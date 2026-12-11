@@ -324,6 +324,16 @@ class TwoFactorLoginHelperTest extends TestCase
             ->assertViewIs('two-factor::login');
     }
 
+    public function test_facade_resolves_a_fresh_helper_on_each_call(): void
+    {
+        // A long-running process (Octane, queue workers) must not reuse the first
+        // helper, with its request and fluent settings, for the next request.
+        $first = Auth2FA::view('foo');
+        $second = Auth2FA::view('bar');
+
+        static::assertNotSame($first, $second);
+    }
+
     public function test_closure_credential_shows_2fa_form_and_completes_on_second_attempt(): void
     {
         $credentials = $this->credentials + ['scope' => fn ($query) => $query->whereNotNull('email')];
