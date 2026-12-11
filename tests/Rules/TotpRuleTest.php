@@ -111,6 +111,22 @@ class TotpRuleTest extends TestCase
         static::assertFalse($fails);
     }
 
+    public function test_validator_succeeds_if_code_is_integer(): void
+    {
+        $this->travelTo($now = Date::create(2020, 04, 01, 16, 30));
+
+        $this->actingAs($this->user);
+
+        $code = $this->user->makeTwoFactorCode($now);
+
+        // Casting would lose a leading zero, so the test needs a code without it.
+        static::assertStringStartsNotWith('0', $code);
+
+        $fails = validator(['code' => (int) $code], ['code' => 'totp'])->fails();
+
+        static::assertFalse($fails);
+    }
+
     public function test_validator_succeeds_if_code_is_recovery(): void
     {
         $this->actingAs($this->user);
@@ -126,6 +142,8 @@ class TotpRuleTest extends TestCase
 
     public function test_validator_fails_if_code_is_recovery_and_excludes_recovery_codes(): void
     {
+        $this->actingAs($this->user);
+
         $validator = $this->app->make('validator')->make([
             'code' => $this->user->generateRecoveryCodes()->first()['code'],
         ], [
