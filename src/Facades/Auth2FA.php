@@ -20,6 +20,15 @@ use Laragear\TwoFactor\TwoFactorLoginHelper;
 class Auth2FA extends Facade
 {
     /**
+     * Indicates if the resolved instance should be cached.
+     *
+     * The helper holds the current Request and fluent settings, so it must not outlive the call.
+     *
+     * @var bool
+     */
+    protected static $cached = false;
+
+    /**
      * Get the registered name of the component.
      *
      * @return string
